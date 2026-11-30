@@ -27,6 +27,7 @@ import javax.imageio.ImageIO;
  *   summary.csv         per configuration: median, min, max of the warm runs (milliseconds)
  *   est-vs-actual.md    per configuration and join: estimated and actual rows, as a markdown table
  *   benchmark.png       bars = median runtime, whiskers = min to max of the warm runs
+ *   summary.tex, est-vs-actual.tex   the same two tables for \\input{} in LaTeX (booktabs)
  */
 public class BenchReport {
 
@@ -99,9 +100,40 @@ public class BenchReport {
             }
         }
         Files.writeString(dir.resolve("est-vs-actual.md"), md.toString());
+        writeLatex(dir, configs, stats, joins);
 
         chart(dir.resolve("benchmark.png").toFile(), configs, stats, orderOf, modeOf);
-        System.out.println("wrote summary.csv, est-vs-actual.md and benchmark.png in " + dir);
+        System.out.println("wrote summary.csv/.tex, est-vs-actual.md/.tex and benchmark.png in " + dir);
+    }
+
+    /** LaTeX tables (booktabs) for \\input{} in the report: runtimes and estimated vs. actual rows. */
+    private static void writeLatex(Path dir, List<String> configs, Map<String, double[]> stats,
+                                   Map<String, Map<String, List<String[]>>> joins) throws IOException {
+        StringBuilder t = new StringBuilder();
+        t.append("\\begin{tabular}{lrrr}\n\\toprule\n");
+        t.append("Configuration & Median (ms) & Min (ms) & Max (ms) \\\\\n\\midrule\n");
+        for (String c : configs) {
+            double[] s = stats.get(c);
+            t.append(String.format(Locale.ROOT, "\\texttt{%s} & %,.0f & %,.0f & %,.0f \\\\%n", c, s[0], s[1], s[2]));
+        }
+        t.append("\\bottomrule\n\\end{tabular}\n");
+        Files.writeString(dir.resolve("summary.tex"), t.toString());
+
+        StringBuilder e = new StringBuilder();
+        e.append("\\begin{tabular}{lrlrrr}\n\\toprule\n");
+        e.append("Configuration & Join & Tables & Estimated & Actual & Est./actual \\\\\n\\midrule\n");
+        for (String c : configs) {
+            for (Map.Entry<String, List<String[]>> j : joins.getOrDefault(c, Map.of()).entrySet()) {
+                String[] f = j.getValue().get(0);
+                double est = Double.parseDouble(f[4]);
+                double act = Double.parseDouble(f[7]);
+                String ratio = act == 0 ? "--" : String.format(Locale.ROOT, "%.2f", est / act);
+                e.append(String.format(Locale.ROOT, "\\texttt{%s} & %s & \\texttt{%s} & %,.0f & %,.0f & %s \\\\%n",
+                        c, j.getKey(), f[3].replace("+", "{+}"), est, act, ratio));
+            }
+        }
+        e.append("\\bottomrule\n\\end{tabular}\n");
+        Files.writeString(dir.resolve("est-vs-actual.tex"), e.toString());
     }
 
     private static double median(double[] sorted) {
@@ -196,13 +228,17 @@ public class BenchReport {
             fm = g.getFontMetrics();
             String mode = "-j " + modeOf.get(c);
             g.drawString(mode, cx - fm.stringWidth(mode) / 2, top + plotH + 38);
-            String order = orderOf.get(c) == null ? "" : orderOf.get(c).replace("+", " > ");
-            g.drawString(order, cx - fm.stringWidth(order) / 2, top + plotH + 54);
+            // one table per line, so neighbouring labels cannot run into each other
+            String[] order = orderOf.get(c) == null ? new String[0] : orderOf.get(c).split("\\+");
+            for (int k = 0; k < order.length; k++) {
+                String line = (k + 1) + ". " + order[k];
+                g.drawString(line, cx - fm.stringWidth(line) / 2, top + plotH + 54 + 12 * k);
+            }
         }
         g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 13));
         g.setColor(Color.BLACK);
-        String xt = "Configuration (join order chosen by the engine below each label)";
-        g.drawString(xt, left + (plotW - g.getFontMetrics().stringWidth(xt)) / 2, h - 34);
+        String xt = "Configuration (join order below each label, first join on top)";
+        g.drawString(xt, left + (plotW - g.getFontMetrics().stringWidth(xt)) / 2, h - 16);
         g.dispose();
         ImageIO.write(img, "png", file);
     }
