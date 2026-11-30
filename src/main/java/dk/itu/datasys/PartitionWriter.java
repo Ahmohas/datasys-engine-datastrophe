@@ -5,7 +5,10 @@ import java.io.DataOutputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 final class PartitionWriter {
 
@@ -34,6 +37,12 @@ final class PartitionWriter {
             metadata.maxValues.add(firstValue);
         }
 
+        // Exact NDV: one set of distinct values per column, at most one partition's worth
+        List<Set<Object>> distinct = new ArrayList<>();
+        for (int column = 0; column < columnCount; column++) {
+            distinct.add(new HashSet<>());
+        }
+
         for (Object[] row : rows) {
             for (int column = 0; column < columnCount; column++) {
                 Object value = row[column];
@@ -45,7 +54,13 @@ final class PartitionWriter {
                 if (compare(value, metadata.maxValues.get(column), columns.get(column).type()) > 0) {
                     metadata.maxValues.set(column, value);
                 }
+
+                distinct.get(column).add(value);
             }
+        }
+
+        for (Set<Object> values : distinct) {
+            metadata.ndvValues.add((long) values.size());
         }
 
         try (FileOutputStream file = new FileOutputStream(partitionPath.toFile());

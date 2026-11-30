@@ -11,6 +11,10 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+/**
+ * Week 10's plan, which {@code -j syntax} must keep reproducing exactly: left-deep in FROM-list
+ * order, the joined-so-far side building. The optimizer has its own tests in OptimizerTest.
+ */
 class JoinPlannerTest {
 
     private static final JoinPredicate ORDERS_CUSTOMERS = new JoinPredicate("o_custname", "c_name");
@@ -20,7 +24,7 @@ class JoinPlannerTest {
 
     @Test
     void fourTablesBuildThreeHashJoinsLeftDeepInFromListOrder(@TempDir Path dir) {
-        Plan plan = new Planner(testbed(dir, 1000)).plan(new SelectStatement(
+        Plan plan = new Planner(testbed(dir, 1000), JoinMode.SYNTAX).plan(new SelectStatement(
                 List.of("orders", "customers", "products", "cities"),
                 List.of(),
                 List.of(ORDERS_CUSTOMERS, ORDERS_PRODUCTS, CUSTOMERS_CITIES)));
@@ -56,7 +60,7 @@ class JoinPlannerTest {
     @Test
     void joinPredicateMayNameTheNewTableFirst(@TempDir Path dir) {
         // c_name = o_custname: customers is written on the left, but it is the probe side
-        Plan plan = new Planner(testbed(dir, 1000)).plan(new SelectStatement(
+        Plan plan = new Planner(testbed(dir, 1000), JoinMode.SYNTAX).plan(new SelectStatement(
                 List.of("orders", "customers"),
                 List.of(),
                 List.of(new JoinPredicate("c_name", "o_custname"))));
@@ -69,7 +73,7 @@ class JoinPlannerTest {
     @Test
     void filtersSitBelowTheJoinsAndPruningIsPerTable(@TempDir Path dir) {
         // One row per partition: customers has 3 partitions; c_city = 'Copenhagen' prunes Bob's
-        Plan plan = new Planner(testbed(dir, 1)).plan(new SelectStatement(
+        Plan plan = new Planner(testbed(dir, 1), JoinMode.SYNTAX).plan(new SelectStatement(
                 List.of("orders", "customers", "products"),
                 List.of(IN_COPENHAGEN),
                 List.of(ORDERS_CUSTOMERS, ORDERS_PRODUCTS)));
@@ -92,7 +96,7 @@ class JoinPlannerTest {
     @Test
     void severalFiltersOnOneTableAllPrune(@TempDir Path dir) {
         // orders, one row per partition: o_quantity > 1 keeps only order 101; o_orderkey < 101 none
-        Plan plan = new Planner(testbed(dir, 1)).plan(new SelectStatement(
+        Plan plan = new Planner(testbed(dir, 1), JoinMode.SYNTAX).plan(new SelectStatement(
                 List.of("orders", "customers"),
                 List.of(
                         new Predicate("o_quantity", Comparison.GREATER_THAN, 1L),
@@ -105,7 +109,7 @@ class JoinPlannerTest {
 
     @Test
     void unconnectedFromListIsRejected(@TempDir Path dir) {
-        Planner planner = new Planner(testbed(dir, 1000));
+        Planner planner = new Planner(testbed(dir, 1000), JoinMode.SYNTAX);
 
         // products joins orders, but orders is listed after it: products has no partner before it
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> planner.plan(
@@ -127,7 +131,7 @@ class JoinPlannerTest {
 
     @Test
     void tablesWithoutAnyJoinPredicateAreRejected(@TempDir Path dir) {
-        Planner planner = new Planner(testbed(dir, 1000));
+        Planner planner = new Planner(testbed(dir, 1000), JoinMode.SYNTAX);
 
         assertThrows(IllegalArgumentException.class, () -> planner.plan(
                 new SelectStatement(List.of("orders", "customers"), List.of(), List.of())));
@@ -135,7 +139,7 @@ class JoinPlannerTest {
 
     @Test
     void secondJoinPredicateForOneTableIsRejected(@TempDir Path dir) {
-        Planner planner = new Planner(testbed(dir, 1000));
+        Planner planner = new Planner(testbed(dir, 1000), JoinMode.SYNTAX);
 
         // cities joins customers twice over: c_city = ct_city and c_name = ct_country
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> planner.plan(

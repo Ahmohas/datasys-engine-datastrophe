@@ -25,9 +25,13 @@ public final class Executor {
     private int statementNumber;
 
     public Executor(StorageEngine storage, PrintStream out) {
+        this(storage, out, JoinMode.OPTIMIZED);
+    }
+
+    public Executor(StorageEngine storage, PrintStream out, JoinMode mode) {
         this.storage = storage;
         this.binder = new Binder(storage);
-        this.planner = new Planner(storage);
+        this.planner = new Planner(storage, mode);
         this.out = out;
     }
 
@@ -100,10 +104,12 @@ public final class Executor {
         } finally {
             root.close();
         }
-        // One table: table=trips version=3, as before. Several: table=orders+customers version=1+1
-        LOGGER.debug("statement=SELECT table={} rowsOut={} partitionsRead={} partitionsPruned={} "
-                        + "version={} durationMs={}",
-                String.join("+", select.tableNames()), rows, plan.stats().partitionsRead(),
+        // One table: table=trips version=3, as before. Several: table=orders+customers version=1+1,
+        // plus the order in which the plan joined them and the mode that chose it
+        LOGGER.debug("statement=SELECT table={} joinOrder={} mode={} rowsOut={} partitionsRead={} "
+                        + "partitionsPruned={} version={} durationMs={}",
+                String.join("+", select.tableNames()), String.join("+", plan.joinOrder()),
+                plan.mode().label(), rows, plan.stats().partitionsRead(),
                 plan.stats().partitionsPruned(),
                 String.join("+", snapshots.stream().map(t -> String.valueOf(t.version())).toList()),
                 elapsedMs(start));
