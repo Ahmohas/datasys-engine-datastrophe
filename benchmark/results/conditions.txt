@@ -1,0 +1,8 @@
+commit: edb1c68f17420e67b4750413f1a3621199f0d12b
+date: 2026-11-30T21:03:06Z
+machine: Linux 6.6.87.2-microsoft-standard-WSL2 x86_64
+cpu:  Intel(R) Core(TM) i5-1035G7 CPU @ 1.20GHz
+customers=1000 rowsPerCustomer=100 cities=100 seed=42 city=city042 reps=5
+openjdk version "25.0.4.1" 2026-08-18
+   size_t MaxHeapSize                              = 1975517184                                {product} {ergonomic}
+ENGINE_JAVA_OPTS=

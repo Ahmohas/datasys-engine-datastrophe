@@ -1,0 +1,5 @@
+config,mode,joinOrder,warmRuns,medianMs,minMs,maxMs
+min,syntax,customers+shipments+orders,5,1940.0,1885.0,2397.0
+max,syntax,orders+shipments+customers,5,5081.0,4759.0,5649.0
+opt-min,optimized,customers+shipments+orders,5,1998.0,1971.0,2057.0
+opt-max,optimized,customers+shipments+orders,5,1989.0,1942.0,2073.0

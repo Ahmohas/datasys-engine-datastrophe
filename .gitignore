@@ -4,3 +4,6 @@ data/
 dependency-reduced-pom.xml
 experiment/runs/
 evidence/run/
+benchmark/runs/
+benchmark/runs-smoke/
+benchmark/results-smoke/
