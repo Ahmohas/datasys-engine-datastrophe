@@ -18,6 +18,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 
@@ -60,8 +61,11 @@ public final class StorageEngine {
         this.catalogPath = dataDirectory.resolve("catalog.json");
         this.maxRowsPerPartition = maxRowsPerPartition;
 
+        // Unknown catalog fields are ignored, so a catalog written by a later release that adds
+        // statistics still loads here: rolling back stays possible (docs/optimizer-design.md)
         this.objectMapper = new ObjectMapper()
-                .enable(SerializationFeature.INDENT_OUTPUT);
+                .enable(SerializationFeature.INDENT_OUTPUT)
+                .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
 
         try {
             Files.createDirectories(dataDirectory);
@@ -402,6 +406,14 @@ public final class StorageEngine {
                         columns.get(column).name(),
                         LogText.safe(metadata.minValues.get(column)),
                         LogText.safe(metadata.maxValues.get(column)));
+                LOGGER.debug(
+                        "operation={} table={} partition={} column={} rows={} ndv={}",
+                        operation,
+                        tableName,
+                        metadata.file,
+                        columns.get(column).name(),
+                        metadata.rowCount,
+                        metadata.ndvValues.get(column));
             }
             return metadata;
         } catch (IOException e) {
@@ -433,6 +445,12 @@ public final class StorageEngine {
                             normalizeValue(partition.maxValues.get(i), type)
                     );
                 }
+                // JSON gives small numbers back as Integer; the list is declared List<Long>
+                List<Long> ndvs = new ArrayList<>();
+                for (Object ndv : (List<?>) partition.ndvValues) {
+                    ndvs.add(((Number) ndv).longValue());
+                }
+                partition.ndvValues = ndvs;
             }
             // Part 1 catalogs have no counter; their partitions are numbered 0..n-1
             if (table.nextPartition() < table.partitions().size()) {

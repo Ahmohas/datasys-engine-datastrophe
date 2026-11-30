@@ -27,6 +27,9 @@ public final class Engine {
               ./engine                      prints team name and usage
               ./engine -c "<SQL statement>"  runs one statement
               ./engine -f <script.sql>       runs a script
+            Option, before -c or -f:
+              -j optimized                  orders joins by estimated size (default)
+              -j syntax                     joins in FROM-list order, as written
             Data directory: data/ under the working directory.
             """;
 
@@ -45,6 +48,22 @@ public final class Engine {
 
     /** Runs the front door against the given streams and returns the process exit code. */
     static int run(String[] args, Path dataDirectory, PrintStream out, PrintStream err) {
+        JoinMode mode = JoinMode.OPTIMIZED;
+        if (args.length >= 2 && args[0].equals("-j")) {
+            try {
+                mode = JoinMode.parse(args[1]);
+            } catch (IllegalArgumentException e) {
+                err.println("Error: " + e.getMessage());
+                err.print(USAGE);
+                return 2;
+            }
+            args = java.util.Arrays.copyOfRange(args, 2, args.length);
+            if (args.length == 0) {
+                err.print(USAGE);
+                return 2;
+            }
+        }
+
         String sqlText;
         if (args.length == 0) {
             out.println("Team: " + new Engine().teamName());
@@ -66,7 +85,7 @@ public final class Engine {
 
         try {
             StorageEngine storage = new StorageEngine(dataDirectory, MAX_ROWS_PER_PARTITION);
-            new Executor(storage, out).executeScript(sqlText);
+            new Executor(storage, out, mode).executeScript(sqlText);
             return 0;
         } catch (SqlParseException e) {
             err.println("Error: syntax error at line " + e.line() + ", column " + e.column()

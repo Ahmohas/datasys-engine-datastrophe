@@ -22,6 +22,9 @@ public final class HashJoinOperator implements Operator {
     private final int buildKey;
     private final int probeKey;
     private final List<ColumnSpec> schema;
+    private final int joinNumber;          // 1 for the first join of the plan, 2 for the next, ...
+    private final List<String> tables;     // the tables this join's output covers, in plan order
+    private final double estRows;          // the planner's estimate of rowsOut
 
     private Map<Object, List<Object[]>> table;
     private Object[] probeRow;            // the probe row being matched
@@ -33,10 +36,25 @@ public final class HashJoinOperator implements Operator {
     private long rowsOut;
 
     public HashJoinOperator(Operator build, Operator probe, int buildKey, int probeKey) {
+        this(build, probe, buildKey, probeKey, 0, List.of(), -1);
+    }
+
+    /** A join of a plan: its position, the tables it covers, and its estimated output. */
+    public HashJoinOperator(
+            Operator build,
+            Operator probe,
+            int buildKey,
+            int probeKey,
+            int joinNumber,
+            List<String> tables,
+            double estRows) {
         this.build = build;
         this.probe = probe;
         this.buildKey = buildKey;
         this.probeKey = probeKey;
+        this.joinNumber = joinNumber;
+        this.tables = List.copyOf(tables);
+        this.estRows = estRows;
         List<ColumnSpec> columns = new ArrayList<>(build.schema());
         columns.addAll(probe.schema());
         this.schema = List.copyOf(columns);
@@ -86,8 +104,13 @@ public final class HashJoinOperator implements Operator {
         build.close();
         table = null;
         matches = List.of();
+        // Estimate and actual side by side: estRows against rowsOut is the estimate error
         LOGGER.debug(
-                "operator=HashJoin buildKey={} probeKey={} rowsBuild={} rowsProbe={} rowsOut={}",
+                "operator=HashJoin join={} tables={} estRows={} buildKey={} probeKey={} "
+                        + "rowsBuild={} rowsProbe={} rowsOut={}",
+                joinNumber,
+                String.join("+", tables),
+                Math.round(estRows),
                 schema.get(buildKey).name(),
                 schema.get(build.schema().size() + probeKey).name(),
                 rowsBuild,
@@ -114,5 +137,13 @@ public final class HashJoinOperator implements Operator {
 
     public int probeKey() {
         return probeKey;
+    }
+
+    public double estRows() {
+        return estRows;
+    }
+
+    public List<String> tables() {
+        return tables;
     }
 }
