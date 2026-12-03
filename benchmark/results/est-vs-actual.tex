@@ -1,0 +1,14 @@
+\begin{tabular}{lrlrrr}
+\toprule
+Configuration & Join & Tables & Estimated & Actual & Est./actual \\
+\midrule
+\texttt{min} & 1 & \texttt{customers{+}shipments} & 1,531 & 1,000 & 1.53 \\
+\texttt{min} & 2 & \texttt{customers{+}shipments{+}orders} & 233,444 & 100,000 & 2.33 \\
+\texttt{max} & 1 & \texttt{orders{+}shipments} & 15,243,902 & 10,000,000 & 1.52 \\
+\texttt{max} & 2 & \texttt{orders{+}shipments{+}customers} & 233,444 & 100,000 & 2.33 \\
+\texttt{opt-min} & 1 & \texttt{customers{+}shipments} & 1,531 & 1,000 & 1.53 \\
+\texttt{opt-min} & 2 & \texttt{customers{+}shipments{+}orders} & 233,444 & 100,000 & 2.33 \\
+\texttt{opt-max} & 1 & \texttt{customers{+}shipments} & 1,531 & 1,000 & 1.53 \\
+\texttt{opt-max} & 2 & \texttt{customers{+}shipments{+}orders} & 233,444 & 100,000 & 2.33 \\
+\bottomrule
+\end{tabular}
